@@ -56,11 +56,6 @@ export function reglagesAlphaTab(): ReglagesMoteur {
     core: {
       engine: 'html5',
       enableLazyLoading: false,
-      /* Le rendu reste dans la page plutôt que de partir dans un worker : c'est là seulement
-         que redresserLesHampes peut l'atteindre — le worker charge sa propre copie d'alphaTab,
-         que rien ici ne touche. Le prix est un rendu qui bloque la page le temps de mettre
-         le morceau en page, une fois au chargement et à chaque réglage. */
-      useWorkers: false,
       fontDirectory: POLICE_ALPHATAB,
       logLevel: 'warning',
     },
@@ -81,69 +76,6 @@ export function reglagesAlphaTab(): ReglagesMoteur {
       enableElementHighlighting: true,
       scrollMode: 'continuous',
     },
-  }
-}
-
-/** Ce qu'on touche du dessinateur de tablature : rien de tout cela n'est exporté typé. */
-interface DessinateurDeTab {
-  bar: { staff: { tuning: number[] } }
-  lineSpacing: number
-  smuflMetrics: { stemThickness: number }
-  getLineY(ligne: number): number
-  paintBeamingStem(
-    beat: unknown,
-    cy: number,
-    x: number,
-    hautY: number,
-    basY: number,
-    canvas: { fillRect(x: number, y: number, w: number, h: number): void },
-  ): void
-}
-
-let hampesRedressees = false
-
-/**
- * Les hampes de la rythmique sous la tablature, comme dans Guitar Pro : toutes de la même
- * longueur, accrochées sous la dernière corde.
- *
- * alphaTab 1.8 les fait partir de chaque chiffre et traverser la portée jusqu'à une ligne de
- * ligatures commune. Une note sur la corde du haut a donc une hampe trois fois plus longue
- * qu'une note sur celle du bas, et les ligatures ont l'air posées au sol plutôt que rattachées
- * aux notes. Aucun réglage ne le change ; on remplace donc, sur le dessinateur de tablature,
- * la seule méthode qui trace la hampe. Les ligatures, elles, restent où alphaTab les met.
- *
- * Le dessinateur n'est pas exporté : on le saisit au vol, à la première mesure que sa
- * fabrique produit. Si une version future change ces noms, on s'abstient sans rien casser —
- * la partition retrouve simplement les hampes d'origine.
- */
-export function redresserLesHampes(): void {
-  if (hampesRedressees) return
-  hampesRedressees = true
-
-  type Fabrique = { staffId: string; create: (...args: unknown[]) => DessinateurDeTab }
-  const fabriques = (alphaTab.Environment as unknown as { defaultRenderers?: Fabrique[] })
-    .defaultRenderers
-  const fabrique = fabriques?.find((f) => f.staffId === 'tab')
-  if (!fabrique) return
-
-  const creer = fabrique.create.bind(fabrique)
-  let saisi = false
-  fabrique.create = (...args) => {
-    const dessinateur = creer(...args)
-    if (!saisi) {
-      saisi = true
-      const modele = Object.getPrototypeOf(dessinateur) as DessinateurDeTab
-      if (typeof modele.paintBeamingStem === 'function' && typeof modele.getLineY === 'function') {
-        modele.paintBeamingStem = function (_beat, cy, x, hautY, basY, canvas) {
-          const bas = Math.max(hautY, basY)
-          const derniereCorde = this.bar.staff.tuning.length - 1
-          // Un petit jour sous la dernière corde, pour que la hampe ne se confonde pas avec elle.
-          const debut = cy + this.getLineY(derniereCorde) + this.lineSpacing * 0.35
-          if (bas > debut) canvas.fillRect(x, debut, this.smuflMetrics.stemThickness, bas - debut)
-        }
-      }
-    }
-    return dessinateur
   }
 }
 

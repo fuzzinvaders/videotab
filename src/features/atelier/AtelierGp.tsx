@@ -28,6 +28,7 @@ import {
   pistesVisibles,
   preparerBande,
   recadrer,
+  redresserLesHampes,
   reglagesAlphaTab,
   reglerBandeauDEffets,
   sectionsDeLaPartition,
@@ -101,6 +102,7 @@ export function AtelierGp({ morceau, octets }: { morceau: Morceau; octets: Array
   useEffect(() => {
     if (!hote.current || !gp) return
     let vivant = true
+    redresserLesHampes()
     const instance = new alphaTab.AlphaTabApi(hote.current, reglagesAlphaTab())
     masquerEntete(instance)
     api.current = instance
